@@ -25,30 +25,42 @@ Practical labs, reference architectures, runnable starter projects, deployment e
 - `docs/` — setup, security, troubleshooting and contribution guidance
 
 ## Quick start
-Requirements: Python 3.11+, Git, Docker, and [Ollama](https://ollama.com/) for local inference.
+Requirements: Python 3.11+, Git, and [Ollama](https://ollama.com/) for local inference.
 
 ```bash
 git clone https://github.com/expertsekhar/private-llm-ecosystem.git
 cd private-llm-ecosystem
 python -m venv .venv
-source .venv/bin/activate
+# macOS/Linux: source .venv/bin/activate
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
 cp .env.example .env
 ollama pull llama3.2:3b
+ollama pull nomic-embed-text
+```
+
+Run local chat:
+```bash
 python examples/01_local_inference/chat.py
 ```
 
-Start the API with Docker Compose:
+Run the RAG capstone:
 ```bash
-docker compose -f deploy/docker-compose.yml up --build
+python -m capstone.rag.ingest data/sample_docs
+python -m capstone.rag.ask
 ```
-Then visit `http://localhost:8000/docs`.
+
+Start the API gateway:
+```bash
+uvicorn examples.02_secure_api.app:app --reload
+```
+Then visit `http://localhost:8000/docs` and provide the `X-API-Key` header using the value in your local `.env` file.
 
 ## Book alignment
-See [docs/book-to-repository-map.md](docs/book-to-repository-map.md) for mapping across all 26 chapters.
+See [docs/book-to-repository-map.md](docs/book-to-repository-map.md) for the 26-chapter mapping.
 
 ## Safety and production readiness
-These are educational reference implementations, not production security certification. Before production use, add enterprise identity, secrets management, network controls, data classification, audit retention, threat modelling, load testing, backup/restore, legal review and organisation-specific governance.
+These are educational reference implementations, not production security certification. The JSON vector store is a single-user learning example, and the API-key gateway is not enterprise identity. Before production use, add identity integration, secrets management, network controls, data classification, document ACL enforcement, audit retention, threat modelling, load testing, backup/restore, legal review and organisation-specific governance.
 
 ## Licence
 Original code is MIT licensed. Model weights, datasets, libraries and third-party assets remain subject to their own licences.
