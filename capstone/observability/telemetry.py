@@ -1,12 +1,6 @@
-"""Privacy-conscious JSONL telemetry and token-cost accounting.
-
-Never records prompts, completions, retrieved text, credentials or raw tool arguments.
-Use a protected log directory and rotate/ship logs in real deployments.
-"""
+"""Privacy-conscious JSONL telemetry and token-cost accounting."""
 from __future__ import annotations
 import json
-import os
-import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,21 +29,18 @@ class JsonlTelemetry:
         event = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "request_id": request_id or str(uuid.uuid4()),
-            "operation": operation[:80],
-            "model": model[:120],
-            "latency_ms": round(latency_ms, 2),
-            "status": status[:40],
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
+            "operation": operation[:80], "model": model[:120],
+            "latency_ms": round(latency_ms, 2), "status": status[:40],
+            "input_tokens": input_tokens, "output_tokens": output_tokens,
             "estimated_cost_usd": round(estimated_cost_usd, 8),
             "attributes": attributes or {},
         }
-        # Reject common sensitive payload keys; callers should only pass low-risk dimensions.
-        forbidden = {"prompt", "completion", "response", "content", "document", "secret", "token", "password"}
+        forbidden = {"prompt", "completion", "response", "content", "document",
+                     "secret", "token", "password"}
         if forbidden.intersection(str(k).lower() for k in event["attributes"]):
             raise ValueError("Telemetry attributes must not contain content or secret fields")
         with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(event, ensure_ascii=False) + "\\n")
+            stream.write(json.dumps(event, ensure_ascii=False) + "\n")
         return event
 
 def summarize(path: str) -> dict:
