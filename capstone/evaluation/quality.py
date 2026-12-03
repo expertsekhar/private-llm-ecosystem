@@ -2,7 +2,8 @@
 import re
 
 def citation_coverage(answer: str, source_names: list[str]) -> float:
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", answer) if s.strip()]
+    # Keep a bracketed citation immediately after punctuation with its preceding sentence.
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+(?!\[[^\]]+\])", answer) if s.strip()]
     factual = [s for s in sentences if len(re.findall(r"\w+", s)) >= 4]
     if not factual:
         return 1.0
