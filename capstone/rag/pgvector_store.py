@@ -53,8 +53,6 @@ class PgVectorStore:
                top_k: int = 5, allowed_classifications: list[str] | None = None) -> list[dict]:
         if top_k < 1 or top_k > 100:
             raise ValueError("top_k must be between 1 and 100")
-        if not user_groups:
-            return []
         classifications = allowed_classifications or ["public", "internal"]
         sql = """
             SELECT source, chunk_no, content, metadata,
