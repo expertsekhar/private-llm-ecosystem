@@ -1,0 +1,11 @@
+flowchart TD
+  U[User request] --> AUTH[Authentication and authorisation]
+  AUTH --> PLAN[Agent planner]
+  PLAN --> POLICY[Policy and tool allow-list]
+  POLICY --> TOOLS[Approved tools]
+  TOOLS --> HUMAN{Human approval required?}
+  HUMAN -->|Yes| REVIEW[Human review]
+  HUMAN -->|No| EXEC[Execute bounded action]
+  REVIEW --> EXEC
+  EXEC --> LOG[Audit log]
+  LOG --> RESP[Validated response]
