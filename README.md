@@ -121,3 +121,10 @@ docker compose --env-file .env -f deploy/private-llm-compose.yml exec ollama oll
 
 The included authentication, quota and metering are local reference implementations. Replace them with verified identity, distributed quotas and durable billing before production.
 
+
+## Enterprise LLMOps and model lifecycle
+
+The [LLMOps module](capstone/llmops/) adds a tenant-scoped model-version registry, evaluation-gated staging-to-canary promotion, stable cohort routing, production promotion and rollback. It also includes a numerical PSI drift indicator. See [model lifecycle and drift guide](docs/llmops-model-lifecycle.md) and [LLMOps tests](tests/test_llmops.py).
+
+These are reference components: canary routing is not wired into the serving gateway yet, drift calculation is not connected to live telemetry, and promotion's security-pass input must be backed by signed evaluation evidence and approval workflows before production use.
+
