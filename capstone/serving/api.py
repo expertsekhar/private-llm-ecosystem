@@ -27,7 +27,8 @@ class ChatRequest(BaseModel):
     temperature: float = Field(default=0.2, ge=0, le=2)
 
 def create_app(router: ModelRouter | None = None, api_key: str | None = None,
-               tenant_map: dict[str, str] | None = None, inference=generate):
+               tenant_map: dict[str, str] | None = None, inference=generate,
+               lifecycle=None):
     app = FastAPI(title="Private LLM Gateway", version="0.1.0")
     router = router or ModelRouter(load_models(), os.getenv("LLM_DEFAULT_MODEL"))
     expected_key = api_key if api_key is not None else os.getenv("GATEWAY_API_KEY", "")
@@ -74,9 +75,21 @@ def create_app(router: ModelRouter | None = None, api_key: str | None = None,
             if len(history) >= per_minute:
                 raise HTTPException(429, "Tenant request quota exceeded")
             history.append(now)
+        deployment_version = None
+        requested_model = body.model or router.default_model
         try:
-            cfg = router.resolve(body.model)
+            if lifecycle is not None:
+                # The tenant ID is the stable cohort key in this API-key demo.
+                # Production should derive a stable subject/account key from verified identity.
+                deployment_version = lifecycle.resolve(tenant, requested_model, tenant)
+                cfg = router.resolve(f"{requested_model}@{deployment_version}")
+            else:
+                cfg = router.resolve(requested_model)
+        except LookupError as exc:
+            raise HTTPException(503, "No active deployment is available for this model") from exc
         except ValueError as exc:
+            if lifecycle is not None:
+                raise HTTPException(503, "The selected deployment version is not configured on this gateway") from exc
             raise HTTPException(404, str(exc)) from exc
         started = time.perf_counter()
         try:
@@ -93,7 +106,8 @@ def create_app(router: ModelRouter | None = None, api_key: str | None = None,
                 "usage": {"prompt_tokens": result["prompt_tokens"],
                           "completion_tokens": result["completion_tokens"],
                           "total_tokens": result["prompt_tokens"] + result["completion_tokens"]},
-                "x_gateway": {"latency_ms": elapsed, "tenant_usage": usage}}
+                "x_gateway": {"latency_ms": elapsed, "tenant_usage": usage,
+                             "deployment_version": deployment_version}}
 
     @app.get("/v1/usage")
     def usage(authorization: str | None = Header(default=None)):
