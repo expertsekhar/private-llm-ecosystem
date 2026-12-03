@@ -1,23 +1,31 @@
 # Enterprise AI Control Plane
 
-A small FastAPI + SQLite reference implementation that brings model registry, prompt versioning, agent registry, policy decisions, human approvals and audit events under one control-plane API.
+A FastAPI + SQLite reference implementation for model registry, prompt versioning, agent registry, policy decisions, human approvals and audit events.
 
 ## Run locally
 \`\`\`bash
 pip install -r requirements.txt
+cp .env.control-plane.example .env.control-plane
+# Set issuer, audience and JWKS URL for your identity provider.
+set -a; source .env.control-plane; set +a
 uvicorn capstone.control_plane.api:create_app --factory --reload
 \`\`\`
-Open \`http://localhost:8000/docs\`.
+Open \`http://localhost:8000/docs\`. Obtain an access token for the configured API audience and use the Swagger Authorize control with a Bearer token.
 
-The API expects these headers on protected routes:
-- \`X-Tenant-ID\`
-- \`X-Actor-ID\`
-- \`X-Actor-Role\` (admin, operator, reviewer or viewer)
+## Authentication and authorization
+Protected routes require a signed JWT bearer token. The API validates signature through the configured JWKS, issuer, audience, algorithm and required claims. Tenant, actor and role values are read from the validated token; caller-supplied identity headers are not used.
 
-**Critical security warning:** these headers are caller-controlled demo identity only. This API is not safe for exposure to an untrusted network. In production, remove header-based identity and populate tenant, subject and roles from a verified OIDC/JWT identity middleware. Enforce tenant authorization centrally, use managed secrets, TLS, rate limits and database-level tenant isolation.
+See [identity and access management](../../docs/identity-and-access-management.md) for Microsoft Entra ID configuration and claim mapping. Confirm your tenant's actual claim names before deployment.
+
+Roles are mapped to explicit permissions in \`permissions.py\`:
+- admin: all control-plane permissions
+- operator: prompt and agent administration; request approvals
+- reviewer: decide approvals; cannot publish prompts or register agents
+- viewer: read-only access
+
+The API prevents a requester from approving their own pending request. For higher assurance, bind approval to a canonical action payload digest and revalidate it at execution time.
 
 ## API surface
-
 | Area | Endpoints | Purpose |
 |---|---|---|
 | Models | GET/POST \`/models\` | Register and list tenant models |
@@ -27,15 +35,7 @@ The API expects these headers on protected routes:
 | Approvals | GET/POST \`/approvals\`, POST \`/approvals/{id}/decision\` | Request and review human approvals |
 | Audit | GET \`/audit\` | List tenant-scoped audit events |
 
-## Demo role model
-- admin: model and policy administration
-- operator: prompt and agent registration; request approvals
-- reviewer: approve or reject pending actions
-- viewer: read-only access
-
-This simple role hierarchy is educational. Production systems should use permission scopes and separation-of-duties rules, and should prevent requesters from approving their own requests.
-
 ## Data and limitations
 SQLite stores local metadata. Prompt bodies are stored as versioned text. Model endpoint references should be opaque secret-manager references, never raw credentials. The audit table is application-append-only by convention, not tamper-proof. Production deployments need an external append-only audit sink, retention policy, integrity protection, backups, access monitoring and independent audit controls.
 
-The policy evaluator is intentionally small and deterministic. Integrate policy decisions into every model and agent execution path; merely exposing an evaluation endpoint does not enforce policy across other services.
+The policy evaluator is deterministic, but each inference, RAG and agent runtime must call policy enforcement before execution. This API sample does not automatically intercept other services. It is a learning baseline, not production certification. Use TLS, managed secrets, rate limiting, database-level tenant isolation and hardened deployment configuration.
