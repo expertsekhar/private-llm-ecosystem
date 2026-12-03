@@ -73,6 +73,11 @@ uvicorn examples.02_secure_api.app:app --reload
 ```
 Then visit `http://localhost:8000/docs` and provide the `X-API-Key` header using the value in your local `.env` file.
 
+
+## Enterprise AI observability and quality evaluation
+
+See [capstone/observability/README.md](capstone/observability/README.md) for privacy-conscious JSONL telemetry, latency/error/token aggregation and configurable token-cost estimates. See [capstone/evaluation/quality.md](capstone/evaluation/quality.md) for citation coverage, lexical context overlap and abstention screening. These quality checks are heuristics, not proof of factuality. Adversarial evaluation examples are in [capstone/evaluation/adversarial_cases.json](capstone/evaluation/adversarial_cases.json).
+
 ## Book alignment
 See [docs/book-to-repository-map.md](docs/book-to-repository-map.md) for the 26-chapter mapping.
 
