@@ -48,3 +48,37 @@ def test_environment_key_maps_to_configured_tenant(monkeypatch):
     client = TestClient(app)
     response = client.get("/v1/usage", headers={"Authorization": "Bearer env-key"})
     assert response.status_code == 200
+
+def test_gateway_uses_lifecycle_selected_deployment():
+    from capstone.llmops.lifecycle import ModelLifecycle
+    versioned = {
+        "local": MODELS["local"],
+        "local@v1": ModelConfig("local@v1", "ollama", "http://ollama:11434", "model-v1"),
+    }
+    lifecycle = ModelLifecycle()
+    lifecycle.stage("tenant-a", "local", "v1", {"pass_rate": 1.0})
+    lifecycle.promote_canary("tenant-a", "local", "v1",
+                             mandatory_security_passed=True)
+    lifecycle.promote_production("tenant-a", "local", "v1")
+    app = create_app(ModelRouter(versioned), "test-key",
+                     {"test-key": "tenant-a"}, stub, lifecycle=lifecycle)
+    response = TestClient(app).post(
+        "/v1/chat/completions",
+        headers={"Authorization": "Bearer test-key"},
+        json={"model": "local", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["model"] == "local@v1"
+    assert response.json()["x_gateway"]["deployment_version"] == "v1"
+
+def test_gateway_fails_closed_without_active_lifecycle_deployment():
+    from capstone.llmops.lifecycle import ModelLifecycle
+    lifecycle = ModelLifecycle()
+    app = create_app(ModelRouter(MODELS), "test-key",
+                     {"test-key": "tenant-a"}, stub, lifecycle=lifecycle)
+    response = TestClient(app).post(
+        "/v1/chat/completions",
+        headers={"Authorization": "Bearer test-key"},
+        json={"model": "local", "messages": [{"role": "user", "content": "hello"}]},
+    )
+    assert response.status_code == 503
