@@ -41,3 +41,10 @@ def test_invalid_bearer_and_unknown_tenant():
     client = TestClient(app)
     assert client.get("/v1/models", headers={"Authorization": "Bearer test-key"}).status_code == 403
     assert client.get("/v1/models", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+def test_environment_key_maps_to_configured_tenant(monkeypatch):
+    monkeypatch.setenv("GATEWAY_TENANT_ID", "tenant-env")
+    app = create_app(ModelRouter(MODELS), "env-key", None, stub)
+    client = TestClient(app)
+    response = client.get("/v1/usage", headers={"Authorization": "Bearer env-key"})
+    assert response.status_code == 200
