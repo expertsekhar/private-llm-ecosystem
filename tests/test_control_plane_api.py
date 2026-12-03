@@ -104,3 +104,42 @@ def test_dashboard_cors_rejects_wildcard(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(ValueError, match="Wildcard CORS"):
         create_app(str(tmp_path / "wildcard.sqlite3"))
+
+
+def test_tenant_telemetry_ingestion_and_summary_are_isolated(tmp_path):
+    admin = make_client(tmp_path, role="admin", tenant="tenant-a")
+    payload = {"model": "private-model-v1", "operation": "chat",
+               "status": "ok", "latency_ms": 125.5,
+               "input_tokens": 100, "output_tokens": 40, "cost_usd": 0.002}
+    response = admin.post("/ops/telemetry/events", json=payload)
+    assert response.status_code == 200
+    summary = admin.get("/ops/telemetry/summary?window_minutes=60").json()
+    assert summary["requests"] == 1
+    assert summary["success_rate"] == 1.0
+    assert summary["input_tokens"] == 100
+    assert summary["output_tokens"] == 40
+    assert summary["cost_usd"] == 0.002
+
+    tenant_b = make_client(tmp_path, role="admin", tenant="tenant-b")
+    assert tenant_b.get("/ops/telemetry/summary").json()["requests"] == 0
+
+
+def test_telemetry_rejects_tenant_spoof_and_content_fields(tmp_path):
+    client = make_client(tmp_path, role="admin")
+    payload = {"tenant_id": "victim", "model": "m1", "operation": "chat",
+               "status": "ok", "latency_ms": 1, "prompt": "private"}
+    assert client.post("/ops/telemetry/events", json=payload).status_code == 422
+
+
+def test_telemetry_requires_write_and_read_permissions(tmp_path):
+    viewer = make_client(tmp_path, role="viewer")
+    payload = {"model": "m1", "operation": "chat", "status": "ok", "latency_ms": 1}
+    assert viewer.post("/ops/telemetry/events", json=payload).status_code == 403
+    assert viewer.get("/ops/telemetry/summary").status_code == 200
+
+
+def test_telemetry_validates_window_and_numeric_bounds(tmp_path):
+    client = make_client(tmp_path, role="admin")
+    assert client.get("/ops/telemetry/summary?window_minutes=20000").status_code == 400
+    payload = {"model": "m1", "operation": "chat", "status": "ok", "latency_ms": -1}
+    assert client.post("/ops/telemetry/events", json=payload).status_code == 422
