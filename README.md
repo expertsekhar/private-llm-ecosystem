@@ -106,3 +106,18 @@ These are educational reference implementations, not production security certifi
 
 ## Licence
 Original code is MIT licensed. Model weights, datasets, libraries and third-party assets remain subject to their own licences.
+
+## Enterprise Private LLM Deployment Platform
+
+A runnable serving starter is in [capstone/serving](capstone/serving/), with an OpenAI-compatible chat API, Ollama and private OpenAI-compatible model adapters, server-side model routing, demo tenant quotas and usage estimates. See [deployment guide](docs/private-llm-deployment-platform.md), [Docker Compose](deploy/private-llm-compose.yml), [GPU override](deploy/private-llm-gpu.override.yml) and [Kubernetes manifests](deploy/kubernetes/).
+
+Quick start:
+```bash
+cp .env.private-llm.example .env
+# Replace GATEWAY_API_KEY with a strong random secret
+docker compose --env-file .env -f deploy/private-llm-compose.yml up -d --build
+docker compose --env-file .env -f deploy/private-llm-compose.yml exec ollama ollama pull llama3.2:3b
+```
+
+The included authentication, quota and metering are local reference implementations. Replace them with verified identity, distributed quotas and durable billing before production.
+
