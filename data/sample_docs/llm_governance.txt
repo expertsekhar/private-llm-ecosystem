@@ -1,0 +1,1 @@
+An enterprise AI governance programme defines accountability, risk classification, privacy requirements, model approval, human oversight, monitoring, incident response and retirement criteria. High-impact actions should require human approval. Logs should capture security-relevant metadata while avoiding unnecessary storage of personal or confidential prompt content.
