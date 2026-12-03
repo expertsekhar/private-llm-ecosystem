@@ -144,3 +144,8 @@ The OIDC-protected control plane now exposes tenant-scoped operational overview,
 ## Visual Enterprise AI Operations Dashboard
 
 A responsive browser dashboard is available in [`dashboard/`](dashboard/). Preview it locally with `python -m http.server 8081 --directory dashboard`, then select **Preview demo**. To connect to a deployed control plane, configure the exact dashboard origin in `CONTROL_PLANE_CORS_ORIGINS` and provide a short-lived OIDC access token. See the [dashboard setup and security guide](dashboard/README.md). The dashboard currently shows tenant-scoped inventory, pending approvals, model releases and audit activity; it deliberately does not expose non-tenant-attributed telemetry.
+
+
+## Tenant-aware runtime telemetry
+
+The control plane now accepts structured, tenant-attributed runtime metrics at `POST /ops/telemetry/events` and provides windowed summaries at `GET /ops/telemetry/summary`. The Operations Dashboard displays request volume, success rate, average/p95 latency, token totals and estimated cost. Tenant identity comes from verified authentication, and content-bearing or unknown fields are rejected. The serving gateway still requires a trusted producer/exporter to emit events. See [tenant runtime telemetry](docs/tenant-runtime-telemetry.md).
