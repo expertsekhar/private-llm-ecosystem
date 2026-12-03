@@ -37,3 +37,21 @@ pytest -q tests/test_llmops.py
 \`\`\`
 
 The included tests exercise deterministic lifecycle and drift functions. They do not perform live model inference, production deployment, or automated canary metric collection.
+
+## Gateway integration
+
+The inference gateway accepts an optional `lifecycle` service in `create_app(..., lifecycle=registry)`. With lifecycle routing enabled, a request for logical model `local` resolves a tenant-specific deployment version, then looks up the exact server-side gateway model key `local@v1` (logical-name plus `@` plus version). Register every deployable version in the gateway's model configuration; the gateway returns HTTP 503 if no active release exists or the selected version is not configured. It does not silently fall back to an unversioned model.
+
+The current API-key example uses tenant ID as its stable cohort key, so all callers mapped to one tenant share a release cohort. A production identity integration should use a stable subject/account identifier from verified identity claims, while retaining tenant scoping. Do not accept an arbitrary client-provided cohort header.
+
+Example configuration concept:
+
+```json
+[
+  {"name":"local","provider":"ollama","base_url":"http://ollama:11434","upstream_model":"llama3.2:3b"},
+  {"name":"local@v1","provider":"ollama","base_url":"http://ollama:11434","upstream_model":"llama3.2:3b"},
+  {"name":"local@v2","provider":"ollama","base_url":"http://ollama:11434","upstream_model":"llama3.1:8b"}
+]
+```
+
+The gateway integration is an opt-in Python wiring pattern, not a complete deployment controller. A release orchestrator must create the registry records, configure the versioned model aliases, and manage promotion approvals. Live metric-based canary analysis and automatic rollback are not implemented.
