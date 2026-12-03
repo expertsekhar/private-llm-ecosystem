@@ -56,6 +56,17 @@ python -m capstone.agent.demo
 pytest -q tests/test_agent_runtime.py
 ```
 
+Run unit tests:
+```bash
+pytest -q
+```
+
+## PostgreSQL + pgvector RAG option
+See [docs/pgvector-and-access-control.md](docs/pgvector-and-access-control.md) for setup. Start PostgreSQL with `docker compose -f deploy/pgvector-compose.yml up -d`, set `DATABASE_URL`, then initialize `PgVectorStore` from `capstone.rag.pgvector_store`. The pgvector example supports classification and access-group filters in SQL. Group claims must come from authenticated server-side identity, not user input.
+
+## Retrieval evaluation
+See [capstone/evaluation/README.md](capstone/evaluation/README.md) for Recall@k and MRR starter metrics. These evaluate retrieval ranking only, not answer correctness or safety.
+
 Start the API gateway:
 ```bash
 uvicorn examples.02_secure_api.app:app --reload
