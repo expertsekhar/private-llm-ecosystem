@@ -18,8 +18,14 @@ def test_canary_stable_routing_promotion_and_rollback():
     lifecycle.promote_canary("tenant-a", "model-x", "v1",
                               canary_percent=10, mandatory_security_passed=True)
     # First canary has no production fallback yet; some cohort keys route to canary.
-    routed = [lifecycle.resolve("tenant-a", "model-x", str(i)) for i in range(200)]
-    assert "v1" in routed
+    routed = []
+    unavailable = 0
+    for i in range(200):
+        try:
+            routed.append(lifecycle.resolve("tenant-a", "model-x", str(i)))
+        except LookupError:
+            unavailable += 1
+    assert "v1" in routed and unavailable > 0
     lifecycle.promote_production("tenant-a", "model-x", "v1")
     assert lifecycle.resolve("tenant-a", "model-x", "fixed") == "v1"
     lifecycle.stage("tenant-a", "model-x", "v2", {"pass_rate": 1.0})
