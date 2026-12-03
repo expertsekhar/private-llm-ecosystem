@@ -1,6 +1,7 @@
 """OIDC-protected FastAPI façade for the Enterprise AI Control Plane."""
 from __future__ import annotations
 import os
+from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -69,7 +70,8 @@ def create_app(database_path: str | None = None,
     cp = ControlPlane(database_path or os.getenv(
         "CONTROL_PLANE_DATABASE", "data/control_plane/control_plane.sqlite3"))
     app.state.control_plane = cp
-    lifecycle = ModelLifecycle(os.getenv("LLMOPS_DATABASE", "data/control_plane/llmops.sqlite3"))
+    lifecycle_path = os.getenv("LLMOPS_DATABASE") or (str(Path(database_path).with_name("llmops.sqlite3")) if database_path else "data/control_plane/llmops.sqlite3")
+    lifecycle = ModelLifecycle(lifecycle_path)
     app.state.lifecycle = lifecycle
     app.state.identity_mode = "injected" if identity_dependency is not get_current_principal else "oidc"
 
