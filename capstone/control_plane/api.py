@@ -9,9 +9,23 @@ from pydantic import BaseModel, Field
 from .auth import OIDCAuthenticator, Principal, authenticator_from_env
 from .permissions import has_permission
 from .store import ControlPlane
+from capstone.observability.tenant_store import TelemetryStore
 
 from capstone.llmops.controller import CanaryPolicy, CohortMetrics, analyse_canary
 from capstone.llmops.lifecycle import ModelLifecycle
+
+class TelemetryEventInput(BaseModel):
+    model: str = Field(min_length=1, max_length=120, pattern="^[A-Za-z0-9_.:@/-]+$")
+    operation: str = Field(min_length=1, max_length=80, pattern="^[A-Za-z0-9_.-]+$")
+    status: str = Field(min_length=1, max_length=40, pattern="^[A-Za-z0-9_.-]+$")
+    latency_ms: float = Field(ge=0, le=3600000)
+    input_tokens: int = Field(default=0, ge=0, le=100000000)
+    output_tokens: int = Field(default=0, ge=0, le=100000000)
+    cost_usd: float = Field(default=0.0, ge=0, le=1000000)
+    request_id: str | None = Field(default=None, max_length=128)
+    occurred_at: str | None = Field(default=None, max_length=40)
+    model_config = {"extra": "forbid"}
+
 
 class CanaryEvaluationInput(BaseModel):
     baseline: dict
@@ -82,6 +96,9 @@ def create_app(database_path: str | None = None,
     lifecycle_path = os.getenv("LLMOPS_DATABASE") or (str(Path(database_path).with_name("llmops.sqlite3")) if database_path else "data/control_plane/llmops.sqlite3")
     lifecycle = ModelLifecycle(lifecycle_path)
     app.state.lifecycle = lifecycle
+    telemetry_path = os.getenv("TELEMETRY_DATABASE") or (str(Path(database_path).with_name("telemetry.sqlite3")) if database_path else "data/control_plane/telemetry.sqlite3")
+    telemetry = TelemetryStore(telemetry_path)
+    app.state.telemetry = telemetry
     app.state.identity_mode = "injected" if identity_dependency is not get_current_principal else "oidc"
 
     def principal(ctx: Principal, permission: str) -> None:
@@ -111,6 +128,21 @@ def create_app(database_path: str | None = None,
             "pending_approvals": [a for a in approvals_data if a["status"] == "pending"],
             "deployments": deployments, "recent_audit": audit_data,
         }
+
+    @app.post("/ops/telemetry/events")
+    def ingest_telemetry(body: TelemetryEventInput, ctx: Principal = Depends(identity_dependency)):
+        principal(ctx, "telemetry:write")
+        try:
+            return telemetry.record(ctx.tenant_id, body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/ops/telemetry/summary")
+    def telemetry_summary(window_minutes: int = 60, ctx: Principal = Depends(identity_dependency)):
+        principal(ctx, "telemetry:read")
+        if window_minutes < 1 or window_minutes > 10080:
+            raise HTTPException(400, "window_minutes must be between 1 and 10080")
+        return telemetry.summary(ctx.tenant_id, window_minutes)
 
     @app.get("/ops/models/{model_id}/releases")
     def model_releases(model_id: str, ctx: Principal = Depends(identity_dependency)):
