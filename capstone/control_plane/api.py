@@ -4,7 +4,7 @@ Authentication is intentionally an integration seam: production deployments must
 replace the demo headers with verified OIDC/JWT claims and server-side tenant roles.
 """
 from __future__ import annotations
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from .store import ControlPlane
 
@@ -61,7 +61,7 @@ def create_app(database_path: str = "data/control_plane/control_plane.sqlite3") 
         return {"status": "ok"}
 
     @app.get("/models")
-    def models(ctx=__import__("fastapi").Depends(identity)):
+    def models(ctx=Depends(identity)):
         return cp.list_models(ctx[0])
 
     @app.post("/models")
