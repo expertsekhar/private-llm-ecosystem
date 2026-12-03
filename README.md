@@ -132,3 +132,7 @@ These are reference components: canary routing is not wired into the serving gat
 ## Lifecycle-aware inference routing
 
 The serving gateway can now optionally resolve logical model names through the LLMOps lifecycle registry and route to explicitly configured versioned model keys (for example, `local@v1`). It fails closed when there is no active release or a version is not configured. See the [gateway integration guide](docs/llmops-model-lifecycle.md#gateway-integration). This wiring does not yet provide automated metric-driven canary analysis or rollback.
+
+## Evidence-based canary controller
+
+The [canary controller](capstone/llmops/controller.py) compares baseline and candidate metrics for security failures, quality, error rate, p95 latency, cost and sample sufficiency. Critical regressions can trigger a controlled rollback to a specified baseline version; healthy results recommend **manual promotion review** rather than silently promoting a model. See [controller guide](docs/llmops-canary-controller.md) and [controller tests](tests/test_llmops_controller.py). A trusted telemetry pipeline and authenticated release-control service must supply metrics and invoke the controller; live monitoring ingestion is not included.
