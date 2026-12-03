@@ -140,3 +140,7 @@ The [canary controller](capstone/llmops/controller.py) compares baseline and can
 ## Enterprise AI Operations Console
 
 The OIDC-protected control plane now exposes tenant-scoped operational overview, model release inventory and canary evaluation APIs. See [Operations Console guide](docs/enterprise-ai-operations-console.md). The overview intentionally excludes global telemetry until event attribution is tenant-safe; canary evaluation provides a recommendation and does not itself promote or roll back a release.
+
+## Visual Enterprise AI Operations Dashboard
+
+A responsive browser dashboard is available in [`dashboard/`](dashboard/). Preview it locally with `python -m http.server 8081 --directory dashboard`, then select **Preview demo**. To connect to a deployed control plane, configure the exact dashboard origin in `CONTROL_PLANE_CORS_ORIGINS` and provide a short-lived OIDC access token. See the [dashboard setup and security guide](dashboard/README.md). The dashboard currently shows tenant-scoped inventory, pending approvals, model releases and audit activity; it deliberately does not expose non-tenant-attributed telemetry.
