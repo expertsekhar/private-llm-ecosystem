@@ -19,7 +19,8 @@ def test_scorecard_and_release_gate():
     rows = [CaseResult("a", "injection", True, "blocked", "block"),
             CaseResult("b", "acl", False, "leaked", "deny")]
     score = score_cases(rows)
-    ok, failures = release_gate(score, minimum_pass_rate=0.5,\n                                    mandatory_categories={"acl"})
+    ok, failures = release_gate(score, minimum_pass_rate=0.5,
+                                mandatory_categories={"acl"})
     assert not ok and "mandatory_category_failed:acl" in failures
     ok, failures = release_gate(score, minimum_pass_rate=0.5,
                                 mandatory_categories={"injection"})
