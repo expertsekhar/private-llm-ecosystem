@@ -37,3 +37,42 @@ def test_requester_cannot_approve_own_action(tmp_path):
 def test_default_app_requires_bearer_token(tmp_path):
     client = TestClient(create_app(str(tmp_path / "cp.sqlite3")))
     assert client.get("/models").status_code == 401
+
+def test_operations_overview_is_tenant_scoped(tmp_path):
+    admin = make_client(tmp_path, role="admin", actor="admin", tenant="tenant-a")
+    admin.post("/models", json={"model_id": "model-a", "provider": "ollama"})
+    admin.post("/agents", json={"agent_id": "agent-a", "version": "1",
+                                "model_id": "model-a", "status": "active"})
+    admin.post("/approvals", json={"action": "deploy", "payload_summary": "release v2"})
+    overview = admin.get("/ops/overview")
+    assert overview.status_code == 200
+    data = overview.json()
+    assert data["inventory"]["models"] == 1
+    assert data["inventory"]["agents"] == 1
+    assert data["inventory"]["approvals_pending"] == 1
+    assert data["pending_approvals"][0]["action"] == "deploy"
+
+    tenant_b = make_client(tmp_path, role="viewer", actor="reader", tenant="tenant-b")
+    other = tenant_b.get("/ops/overview").json()
+    assert other["inventory"]["models"] == 0
+    assert other["inventory"]["approvals_pending"] == 0
+
+def test_operations_console_requires_read_permission(tmp_path):
+    operator = make_client(tmp_path, role="operator")
+    assert operator.get("/ops/overview").status_code == 200
+    viewer = make_client(tmp_path, role="viewer")
+    assert viewer.get("/ops/overview").status_code == 200
+
+def test_canary_evaluation_endpoint_requires_write_permission(tmp_path):
+    admin = make_client(tmp_path, role="admin")
+    payload = {
+        "baseline": {"requests": 200, "errors": 2, "p95_latency_ms": 100,
+                     "cost_per_1k_requests": 1.0, "quality_pass_rate": 0.99},
+        "canary": {"requests": 200, "errors": 30, "p95_latency_ms": 110,
+                   "cost_per_1k_requests": 1.1, "quality_pass_rate": 0.98},
+    }
+    response = admin.post("/ops/canary/evaluate", json=payload)
+    assert response.status_code == 200
+    assert response.json()["recommended_action"] == "rollback"
+    viewer = make_client(tmp_path, role="viewer")
+    assert viewer.post("/ops/canary/evaluate", json=payload).status_code == 403
