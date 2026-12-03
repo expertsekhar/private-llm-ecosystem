@@ -8,13 +8,23 @@ import json
 import sqlite3
 import time
 import uuid
+import threading
 from pathlib import Path
 from typing import Any
+
+def _synchronized(method):
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    wrapper.__name__ = method.__name__
+    wrapper.__doc__ = method.__doc__
+    return wrapper
 
 class ControlPlane:
     def __init__(self, path: str = "data/control_plane/control_plane.sqlite3") -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.RLock()
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript("""
@@ -49,6 +59,7 @@ class ControlPlane:
     def close(self) -> None:
         self.db.close()
 
+    @_synchronized
     def _audit(self, tenant: str, actor: str, action: str, kind: str,
                resource: str, outcome: str, details: dict | None = None) -> None:
         self.db.execute(
@@ -57,6 +68,7 @@ class ControlPlane:
              json.dumps(details or {}, sort_keys=True), time.time()))
         self.db.commit()
 
+    @_synchronized
     def register_model(self, tenant: str, actor: str, model_id: str, provider: str,
                        endpoint_ref: str = "", status: str = "active",
                        metadata: dict | None = None) -> None:
@@ -73,10 +85,12 @@ class ControlPlane:
         self.db.commit()
         self._audit(tenant, actor, "model.register", "model", model_id, "success")
 
+    @_synchronized
     def list_models(self, tenant: str) -> list[dict]:
         return [dict(r) | {"metadata": json.loads(r["metadata"])}
                 for r in self.db.execute("SELECT * FROM models WHERE tenant_id=? ORDER BY model_id", (tenant,))]
 
+    @_synchronized
     def publish_prompt(self, tenant: str, actor: str, prompt_id: str, body: str) -> int:
         if not body.strip():
             raise ValueError("Prompt body cannot be empty")
@@ -91,6 +105,7 @@ class ControlPlane:
                     {"version": version})
         return version
 
+    @_synchronized
     def get_prompt(self, tenant: str, prompt_id: str, version: int | None = None) -> dict | None:
         if version is None:
             row = self.db.execute(
@@ -102,6 +117,7 @@ class ControlPlane:
                 (tenant, prompt_id, version)).fetchone()
         return dict(row) if row else None
 
+    @_synchronized
     def register_agent(self, tenant: str, actor: str, agent_id: str, version: str,
                        model_id: str, config: dict | None = None,
                        status: str = "draft") -> None:
@@ -120,10 +136,12 @@ class ControlPlane:
         self.db.commit()
         self._audit(tenant, actor, "agent.register", "agent", agent_id, "success")
 
+    @_synchronized
     def list_agents(self, tenant: str) -> list[dict]:
         return [dict(r) | {"config": json.loads(r["config"])}
                 for r in self.db.execute("SELECT * FROM agents WHERE tenant_id=? ORDER BY agent_id", (tenant,))]
 
+    @_synchronized
     def set_policy(self, tenant: str, actor: str, policy_id: str,
                    rules: dict, enabled: bool = True) -> None:
         self.db.execute(
@@ -134,6 +152,7 @@ class ControlPlane:
         self.db.commit()
         self._audit(tenant, actor, "policy.update", "policy", policy_id, "success")
 
+    @_synchronized
     def evaluate_policy(self, tenant: str, policy_id: str, action: str,
                         risk: str = "low") -> dict:
         row = self.db.execute("SELECT * FROM policies WHERE tenant_id=? AND policy_id=?",
@@ -149,6 +168,7 @@ class ControlPlane:
             return {"allowed": False, "requires_approval": True, "reason": "approval_required"}
         return {"allowed": True, "reason": "policy_allowed"}
 
+    @_synchronized
     def request_approval(self, tenant: str, requester: str, action: str,
                          payload_summary: str) -> str:
         approval_id = str(uuid.uuid4())
@@ -158,6 +178,7 @@ class ControlPlane:
         self._audit(tenant, requester, "approval.request", "approval", approval_id, "pending")
         return approval_id
 
+    @_synchronized
     def decide_approval(self, tenant: str, reviewer: str, approval_id: str,
                         decision: str, reason: str) -> None:
         if decision not in {"approved", "rejected"}:
@@ -171,10 +192,12 @@ class ControlPlane:
         self.db.commit()
         self._audit(tenant, reviewer, "approval.decide", "approval", approval_id, decision)
 
+    @_synchronized
     def list_approvals(self, tenant: str) -> list[dict]:
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM approvals WHERE tenant_id=? ORDER BY created_at DESC", (tenant,))]
 
+    @_synchronized
     def audit_events(self, tenant: str, limit: int = 100) -> list[dict]:
         limit = max(1, min(limit, 500))
         return [dict(r) for r in self.db.execute(
