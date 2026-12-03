@@ -76,3 +76,31 @@ def test_canary_evaluation_endpoint_requires_write_permission(tmp_path):
     assert response.json()["recommended_action"] == "rollback"
     viewer = make_client(tmp_path, role="viewer")
     assert viewer.post("/ops/canary/evaluate", json=payload).status_code == 403
+
+def test_dashboard_cors_requires_explicit_origin_allowlist(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONTROL_PLANE_CORS_ORIGINS", "https://dashboard.example.com")
+    client = make_client(tmp_path, role="viewer")
+    response = client.options(
+        "/ops/overview",
+        headers={"Origin": "https://dashboard.example.com",
+                 "Access-Control-Request-Method": "GET",
+                 "Access-Control-Request-Headers": "authorization"},
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://dashboard.example.com"
+
+def test_dashboard_cors_does_not_allow_unlisted_origin(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONTROL_PLANE_CORS_ORIGINS", "https://dashboard.example.com")
+    client = make_client(tmp_path, role="viewer")
+    response = client.options(
+        "/ops/overview",
+        headers={"Origin": "https://attacker.example",
+                 "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+def test_dashboard_cors_rejects_wildcard(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONTROL_PLANE_CORS_ORIGINS", "*")
+    import pytest
+    with pytest.raises(ValueError, match="Wildcard CORS"):
+        create_app(str(tmp_path / "wildcard.sqlite3"))
