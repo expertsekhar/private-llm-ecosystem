@@ -8,6 +8,19 @@ from .auth import OIDCAuthenticator, Principal, authenticator_from_env
 from .permissions import has_permission
 from .store import ControlPlane
 
+from capstone.llmops.controller import CanaryPolicy, CohortMetrics, analyse_canary
+from capstone.llmops.lifecycle import ModelLifecycle
+
+class CanaryEvaluationInput(BaseModel):
+    baseline: dict
+    canary: dict
+    minimum_requests: int = 100
+    maximum_error_rate_increase: float = 0.02
+    maximum_latency_ratio: float = 1.5
+    maximum_cost_ratio: float = 1.5
+    minimum_quality_pass_rate: float = 0.95
+
+
 bearer = HTTPBearer(auto_error=False)
 
 class ModelInput(BaseModel):
@@ -56,6 +69,8 @@ def create_app(database_path: str | None = None,
     cp = ControlPlane(database_path or os.getenv(
         "CONTROL_PLANE_DATABASE", "data/control_plane/control_plane.sqlite3"))
     app.state.control_plane = cp
+    lifecycle = ModelLifecycle(os.getenv("LLMOPS_DATABASE", "data/control_plane/llmops.sqlite3"))
+    app.state.lifecycle = lifecycle
     app.state.identity_mode = "injected" if identity_dependency is not get_current_principal else "oidc"
 
     def principal(ctx: Principal, permission: str) -> None:
@@ -65,6 +80,50 @@ def create_app(database_path: str | None = None,
     @app.get("/health")
     def health():
         return {"status": "ok", "authentication": app.state.identity_mode}
+
+    @app.get("/ops/overview")
+    def operations_overview(ctx: Principal = Depends(identity_dependency)):
+        principal(ctx, "audit:read")
+        models_data = cp.list_models(ctx.tenant_id)
+        agents_data = cp.list_agents(ctx.tenant_id)
+        approvals_data = cp.list_approvals(ctx.tenant_id)
+        audit_data = cp.audit_events(ctx.tenant_id, 10)
+        deployments = []
+        for model in models_data:
+            deployments.extend(lifecycle.list_versions(ctx.tenant_id, model["model_id"]))
+        return {
+            "tenant_id": ctx.tenant_id,
+            "inventory": {"models": len(models_data), "agents": len(agents_data),
+                          "approvals_pending": sum(a["status"] == "pending" for a in approvals_data),
+                          "deployments": len(deployments)},
+            "models": models_data, "agents": agents_data,
+            "pending_approvals": [a for a in approvals_data if a["status"] == "pending"],
+            "deployments": deployments, "recent_audit": audit_data,
+        }
+
+    @app.get("/ops/models/{model_id}/releases")
+    def model_releases(model_id: str, ctx: Principal = Depends(identity_dependency)):
+        principal(ctx, "audit:read")
+        if not any(m["model_id"] == model_id for m in cp.list_models(ctx.tenant_id)):
+            raise HTTPException(404, "Model not found in this tenant")
+        return lifecycle.list_versions(ctx.tenant_id, model_id)
+
+    @app.post("/ops/canary/evaluate")
+    def canary_evaluate(body: CanaryEvaluationInput, ctx: Principal = Depends(identity_dependency)):
+        principal(ctx, "models:write")
+        try:
+            baseline = CohortMetrics(**body.baseline)
+            canary = CohortMetrics(**body.canary)
+            policy = CanaryPolicy(
+                minimum_requests=body.minimum_requests,
+                maximum_error_rate_increase=body.maximum_error_rate_increase,
+                maximum_latency_ratio=body.maximum_latency_ratio,
+                maximum_cost_ratio=body.maximum_cost_ratio,
+                minimum_quality_pass_rate=body.minimum_quality_pass_rate,
+            )
+            return analyse_canary(baseline, canary, policy)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, f"Invalid canary evaluation input: {exc}") from exc
 
     @app.get("/models")
     def models(ctx: Principal = Depends(identity_dependency)):
