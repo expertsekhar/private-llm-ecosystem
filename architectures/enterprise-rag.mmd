@@ -1,0 +1,12 @@
+flowchart LR
+  U[User] --> I[Identity and access]
+  I --> G[API gateway]
+  G --> O[Orchestrator]
+  O --> R[Retriever]
+  R --> V[(Vector index)]
+  R --> D[(Authorised source documents)]
+  O --> M[Private model endpoint]
+  M --> O
+  O --> P[Policy and output validation]
+  P --> U
+  O --> A[Audit and telemetry]
