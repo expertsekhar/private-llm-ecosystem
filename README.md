@@ -50,6 +50,12 @@ python -m capstone.rag.ingest data/sample_docs
 python -m capstone.rag.ask
 ```
 
+Run the bounded agent demo:
+```bash
+python -m capstone.agent.demo
+pytest -q tests/test_agent_runtime.py
+```
+
 Start the API gateway:
 ```bash
 uvicorn examples.02_secure_api.app:app --reload
