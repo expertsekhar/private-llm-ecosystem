@@ -31,7 +31,7 @@ def create_app(router: ModelRouter | None = None, api_key: str | None = None,
     app = FastAPI(title="Private LLM Gateway", version="0.1.0")
     router = router or ModelRouter(load_models(), os.getenv("LLM_DEFAULT_MODEL"))
     expected_key = api_key if api_key is not None else os.getenv("GATEWAY_API_KEY", "")
-    tenants = tenant_map if tenant_map is not None else {"local-development": "development"}
+    tenants = tenant_map if tenant_map is not None else ({expected_key: os.getenv("GATEWAY_TENANT_ID", "development")} if expected_key else {})
     meter = UsageMeter()
     lock = Lock()
     request_times = defaultdict(deque)
