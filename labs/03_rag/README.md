@@ -1,10 +1,25 @@
-# Lab 03 — Build an enterprise RAG pipeline
+# Lab 03 — Runnable local RAG
 
-1. Use synthetic or approved documents.
-2. Preserve document ID, owner, classification and access groups.
-3. Chunk documents and create embeddings with an approved model.
-4. Apply metadata access filters before generation.
-5. Cite source IDs and abstain when evidence is weak.
-6. Test cross-user access boundaries.
+## Prerequisites
+- Ollama running locally
+- Python dependencies installed
+- Models: `ollama pull llama3.2:3b` and `ollama pull nomic-embed-text`
 
-Stretch: compare chunk sizes, overlap and top-k retrieval using a fixed evaluation set.
+## Run
+From the repository root:
+
+```bash
+python -m capstone.rag.ingest data/sample_docs
+python -m capstone.rag.ask
+```
+
+The example chunks text files, creates embeddings through Ollama, stores vectors locally and retrieves similar chunks before generation.
+
+## Experiments
+- Change chunk size and overlap in `capstone/rag/chunker.py`.
+- Compare top-k values.
+- Add a document and re-run ingestion.
+- Ask a question not answered by the sample corpus and observe abstention behaviour.
+
+## Limitations
+This starter uses a JSON file for simplicity. It does not implement multi-user isolation, document-level ACL enforcement, robust incremental re-indexing, encrypted storage or production-grade vector database operations. Do not ingest confidential documents into this demo.
