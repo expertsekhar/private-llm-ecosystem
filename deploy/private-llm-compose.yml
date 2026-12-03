@@ -1,0 +1,36 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    expose: ["11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  gateway:
+    build:
+      context: ..
+      dockerfile: Dockerfile.gateway
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      GATEWAY_API_KEY: \${GATEWAY_API_KEY:?Set GATEWAY_API_KEY}
+      GATEWAY_REQUESTS_PER_MINUTE: \${GATEWAY_REQUESTS_PER_MINUTE:-60}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: \${OLLAMA_MODEL:-llama3.2:3b}
+      LLM_DEFAULT_MODEL: local-default
+      LLM_MODELS_JSON: '[{"name":"local-default","provider":"ollama","base_url":"http://ollama:11434","upstream_model":"llama3.2:3b","input_cost_per_1k":0,"output_cost_per_1k":0}]'
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+volumes:
+  ollama_data:
