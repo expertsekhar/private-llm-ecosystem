@@ -90,6 +90,10 @@ uvicorn capstone.control_plane.api:create_app --factory --reload
 
 The control-plane API now validates OIDC/JWT bearer tokens against configured issuer, audience and JWKS values. Tenant, actor and role context comes from verified token claims. See [identity and access management](docs/identity-and-access-management.md) and `.env.control-plane.example`. Runtime policy enforcement and production hardening remain deployment responsibilities.
 
+## Enterprise AI evaluation and red teaming
+
+See [docs/evaluation-and-red-team.md](docs/evaluation-and-red-team.md) for retrieval metrics, answer-quality checks, a 12-case adversarial catalogue, evaluation scorecards and mandatory-category release gates. The scorecard consumes observed test outcomes; it does not automatically prove model safety or factuality.
+
 ## Enterprise AI runtime security
 
 See [docs/runtime-security.md](docs/runtime-security.md) for the runtime security execution path, fail-closed tool authorization, prompt-risk triage, rate limiting, secret references, tool isolation requirements and production checklist. The code examples are educational primitives; prompt scanning is heuristic, rate limiting is single-process, and real tool isolation requires separate hardened workers or containers.
