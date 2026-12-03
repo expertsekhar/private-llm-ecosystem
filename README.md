@@ -78,6 +78,18 @@ Then visit `http://localhost:8000/docs` and provide the `X-API-Key` header using
 
 See [capstone/observability/README.md](capstone/observability/README.md) for privacy-conscious JSONL telemetry, latency/error/token aggregation and configurable token-cost estimates. See [capstone/evaluation/quality.md](capstone/evaluation/quality.md) for citation coverage, lexical context overlap and abstention screening. These quality checks are heuristics, not proof of factuality. Adversarial evaluation examples are in [capstone/evaluation/adversarial_cases.json](capstone/evaluation/adversarial_cases.json).
 
+
+## Enterprise AI Control Plane
+
+A FastAPI + SQLite reference service now demonstrates tenant-scoped model and agent registries, immutable prompt versions, policy decisions, human approvals and audit events. See [capstone/control_plane/README.md](capstone/control_plane/README.md) and the [control-plane architecture](docs/enterprise-ai-control-plane.md).
+
+Run locally:
+\`\`\`bash
+uvicorn capstone.control_plane.api:create_app --factory --reload
+\`\`\`
+
+The API's tenant and role headers are demo-only and caller-controlled. Do not expose it to untrusted networks; production requires verified OIDC/JWT identity, server-side tenant claims and runtime policy enforcement.
+
 ## Book alignment
 See [docs/book-to-repository-map.md](docs/book-to-repository-map.md) for the 26-chapter mapping.
 
