@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from .auth import OIDCAuthenticator, Principal, authenticator_from_env
@@ -67,6 +68,14 @@ def get_current_principal(credentials: HTTPAuthorizationCredentials | None = Dep
 def create_app(database_path: str | None = None,
                identity_dependency=get_current_principal) -> FastAPI:
     app = FastAPI(title="Private LLM Ecosystem Control Plane", version="0.2.0")
+    cors_origins = [origin.strip() for origin in os.getenv("CONTROL_PLANE_CORS_ORIGINS", "").split(",") if origin.strip()]
+    if "*" in cors_origins:
+        raise ValueError("Wildcard CORS origins are not permitted for the authenticated control plane")
+    app.add_middleware(
+        CORSMiddleware, allow_origins=cors_origins,
+        allow_credentials=False, allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
+    )
     cp = ControlPlane(database_path or os.getenv(
         "CONTROL_PLANE_DATABASE", "data/control_plane/control_plane.sqlite3"))
     app.state.control_plane = cp
