@@ -1,13 +1,9 @@
-"""Transparent, heuristic answer-quality checks.
-
-These are screening signals, not semantic proof of factuality or safety.
-Use human-reviewed datasets and model-based evaluation as additional layers.
-"""
+"""Transparent, heuristic answer-quality checks; not proof of factuality or safety."""
 import re
 
 def citation_coverage(answer: str, source_names: list[str]) -> float:
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", answer) if s.strip()]
-    factual = [s for s in sentences if len(re.findall(r"\\w+", s)) >= 4]
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", answer) if s.strip()]
+    factual = [s for s in sentences if len(re.findall(r"\w+", s)) >= 4]
     if not factual:
         return 1.0
     cited = sum(any(name.lower() in sentence.lower() for name in source_names)
