@@ -136,3 +136,7 @@ The serving gateway can now optionally resolve logical model names through the L
 ## Evidence-based canary controller
 
 The [canary controller](capstone/llmops/controller.py) compares baseline and candidate metrics for security failures, quality, error rate, p95 latency, cost and sample sufficiency. Critical regressions can trigger a controlled rollback to a specified baseline version; healthy results recommend **manual promotion review** rather than silently promoting a model. See [controller guide](docs/llmops-canary-controller.md) and [controller tests](tests/test_llmops_controller.py). A trusted telemetry pipeline and authenticated release-control service must supply metrics and invoke the controller; live monitoring ingestion is not included.
+
+## Enterprise AI Operations Console
+
+The OIDC-protected control plane now exposes tenant-scoped operational overview, model release inventory and canary evaluation APIs. See [Operations Console guide](docs/enterprise-ai-operations-console.md). The overview intentionally excludes global telemetry until event attribution is tenant-safe; canary evaluation provides a recommendation and does not itself promote or roll back a release.
