@@ -128,3 +128,7 @@ The [LLMOps module](capstone/llmops/) adds a tenant-scoped model-version registr
 
 These are reference components: canary routing is not wired into the serving gateway yet, drift calculation is not connected to live telemetry, and promotion's security-pass input must be backed by signed evaluation evidence and approval workflows before production use.
 
+
+## Lifecycle-aware inference routing
+
+The serving gateway can now optionally resolve logical model names through the LLMOps lifecycle registry and route to explicitly configured versioned model keys (for example, `local@v1`). It fails closed when there is no active release or a version is not configured. See the [gateway integration guide](docs/llmops-model-lifecycle.md#gateway-integration). This wiring does not yet provide automated metric-driven canary analysis or rollback.
