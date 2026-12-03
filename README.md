@@ -88,13 +88,13 @@ Run locally:
 uvicorn capstone.control_plane.api:create_app --factory --reload
 \`\`\`
 
-The API's tenant and role headers are demo-only and caller-controlled. Do not expose it to untrusted networks; production requires verified OIDC/JWT identity, server-side tenant claims and runtime policy enforcement.
+The control-plane API now validates OIDC/JWT bearer tokens against configured issuer, audience and JWKS values. Tenant, actor and role context comes from verified token claims. See [identity and access management](docs/identity-and-access-management.md) and `.env.control-plane.example`. Runtime policy enforcement and production hardening remain deployment responsibilities.
 
 ## Book alignment
 See [docs/book-to-repository-map.md](docs/book-to-repository-map.md) for the 26-chapter mapping.
 
 ## Safety and production readiness
-These are educational reference implementations, not production security certification. The JSON vector store is a single-user learning example, and the API-key gateway is not enterprise identity. Before production use, add identity integration, secrets management, network controls, data classification, document ACL enforcement, audit retention, threat modelling, load testing, backup/restore, legal review and organisation-specific governance.
+These are educational reference implementations, not production security certification. The JSON vector store is a single-user learning example, and the API-key gateway is not enterprise identity. Before production use, complete identity-provider claim validation, secrets management, network controls, data classification, document ACL enforcement, audit retention, threat modelling, load testing, backup/restore, legal review and organisation-specific governance.
 
 ## Licence
 Original code is MIT licensed. Model weights, datasets, libraries and third-party assets remain subject to their own licences.
